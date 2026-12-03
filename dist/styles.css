@@ -137,8 +137,6 @@ table { border-collapse: collapse; width: 100%; font-size: .95rem; }
 caption { text-align: left; color: var(--muted); font-size: .88rem; padding-bottom: 5px; }
 th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
 thead { background: var(--mint); }
-.study-links { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; }
-.study-links a { background: var(--mint); }
 .note-body { overflow-wrap: anywhere; }
 .note-body h2, .note-body h3, .note-body h4 { margin: 1.05em 0 .45em; }
 .note-body p, .note-body ul, .note-body ol, .note-body pre, .note-body blockquote, .note-body table { margin: 0 0 .8em; }
@@ -171,11 +169,26 @@ thead { background: var(--mint); }
   .surface { padding: 16px; }
   .section { margin-top: 24px; }
 }
-.note-routes { margin-bottom: 19px; }
-.note-routes h2 { font-size: 1.13rem; }
-.note-routes a { text-decoration: underline; text-underline-offset: 3px; }
 .note-image { display: block; max-width: 100%; height: auto; margin: 8px 0; }
 .note-body audio { max-width: 100%; }
+.notebook-head { display: flex; align-items: end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 32px; }
+.notebook-card { padding: 19px 22px; }
+.notebook-card h2, .notebook-card h3 { font-size: 1.12rem; line-height: 1.45; overflow-wrap: anywhere; }
+.notebook-tracks .notebook-card { background: #f8fcf5; border-left: 4px solid #6f987f; }
+.notebook-banks .notebook-card { background: #fdf9ee; border-left: 4px solid #bf944a; }
+.notebook-card:hover h2, .notebook-card:hover h3 { text-decoration: underline; text-underline-offset: 4px; }
+.notebook-tabs { flex-wrap: wrap; margin-bottom: 14px; }
+.notebook-entry-head { max-width: 54em; }
+.notebook-block { min-width: 0; overflow-wrap: anywhere; }
+.notebook-block h2, .notebook-side h2, #study-links h2 { font-size: 1.17rem; line-height: 1.45; }
+.notebook-block p, .notebook-block ol, .notebook-facts { margin-top: 10px; }
+.notebook-block ol, .notebook-facts { margin-bottom: 0; padding-left: 1.45em; }
+.notebook-block li + li { margin-top: 5px; }
+.notebook-feedback { margin-top: 15px; padding: 9px 12px; background: var(--mint); border-radius: 8px; }
+.notebook-feedback summary { cursor: pointer; font-weight: 650; }
+.notebook-links { display: grid; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
+.notebook-links a { display: inline-block; color: #275746; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.note-full-link { margin-bottom: 12px; }
 .thinking-paths .path-card { align-content: start; gap: 11px; }
 .path-card .badge { justify-self: start; }
 .path-card h2 { font-size: 1.26rem; }

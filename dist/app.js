@@ -81,6 +81,7 @@ function loadNotes() {
       return response.json();
     })
     .then(data => {
+      if (!Array.isArray(data.notes) || !data.counts) throw new Error('Notes format is invalid');
       library = data;
       library.byId = new Map(data.notes.map(note => [note.id, note]));
       library.byName = new Map();
@@ -98,7 +99,7 @@ function loadNotes() {
     .catch(() => { noteError = true; })
     .finally(() => {
       noteRequest = null;
-      if (activePath === 'notes' || activePath.startsWith('note/') || activePath === 'home') render(false);
+      if (activePath.startsWith('note/') || (activePath === 'notes' && noteParams().get('view') === 'archive')) render(false);
     });
 }
 function questionCard(q) {
@@ -110,9 +111,8 @@ function questionCard(q) {
 }
 function showHome() {
   const module = (href, label, title, detail, count, cls = '') => `<a class="module" href="#${href}">
-    <span class="badge ${cls}">${label}</span><h2>${title}</h2><p>${detail}</p><strong>${count}</strong>
+    <span class="badge ${cls}">${label}</span><h2>${title}</h2><p>${detail}</p>${count ? '<strong>' + count + '</strong>' : ''}
   </a>`;
-  const noteCount = library ? library.notes.length : (hasNotes ? '…' : '—');
   main.innerHTML = `<section class="hero">
     <div><span class="eyebrow">2026 年 7 月 1 日至 12 月 3 日</span><h1>雅思练习室</h1>
     <p>从你知道的事实和经历出发，判断该说什么，自己组织答案。换个情境，再试一次。</p>
@@ -122,12 +122,11 @@ function showHome() {
   <section class="section" aria-labelledby="modules"><div class="section-title"><h2 id="modules">学习入口</h2></div><div class="module-grid">
     ${module('speaking','SPEAKING','口语题库','Part 1 简答 · Part 2 话题卡 · Part 3 讨论',questions.filter(q => q.kind === 'speaking').length)}
     ${module('writing','WRITING','写作题库','A 类图表 · G 类书信 · Task 2 议论文',questions.filter(q => q.kind === 'writing').length,'warm')}
-    ${module('notes','NOTEBOOK','英语学习笔记','个人素材、表达框架与各科笔记',noteCount)}
+    ${hasNotes ? module('notes','NOTEBOOK','英语学习笔记','按遇到的卡点找练法，调用你的经历和论证素材。') : ''}
   </div></section>
   <section class="section" aria-labelledby="latest"><div class="section-title"><h2 id="latest">近期练习题</h2><a class="small" href="#sources">题源与日期说明</a></div>
     <div class="cards">${questions.slice(0, 6).map(questionCard).join('')}</div>
   </section>`;
-  if (hasNotes && !library && !noteError) loadNotes();
 }
 function showThinking() {
   const paths = [
@@ -227,12 +226,6 @@ function tableMarkup(headers, rows, caption) {
   return `<div class="chart"><table>${caption ? '<caption>' + escapeHtml(caption) + '</caption>' : ''}
   <thead><tr>${headers.map(cell => '<th scope="col">' + cell + '</th>').join('')}</tr></thead>
   <tbody>${rows.map(row => '<tr>' + row.map(cell => '<td>' + cell + '</td>').join('') + '</tr>').join('')}</tbody></table></div>`;
-}
-function studyLinks(speaking) {
-  if (!hasNotes) return '';
-  const entries = speaking ? [['个人素材','个人故事与表达'],['口语','口语笔记']] : [['个人素材','个人例子'],['写作','写作方法与素材']];
-  return `<section class="surface"><h2>翻看自己的素材</h2><ul class="study-links">${entries.map(([category, name]) =>
-    '<li><a class="btn" href="#notes?category=' + encodeURIComponent(category) + '">' + name + '</a></li>').join('')}</ul></section>`;
 }
 function judgmentMarkup(lesson, choiceLanguage = '') {
   return `<section class="surface thinking-block" id="judgment" aria-labelledby="judgment-heading">
@@ -381,10 +374,11 @@ function showQuestion(q) {
       <p class="small muted space" id="timerMessage" role="status"></p></section>
     <section class="surface"><h2>练习记录</h2><div class="actions space">
       <button class="btn" id="save" type="button"></button><button class="btn primary" id="done" type="button"></button>
-    </div><p class="small muted space" id="recordStatus" role="status"></p></section>${studyLinks(speaking)}
+    </div><p class="small muted space" id="recordStatus" role="status"></p></section>${hasNotes ? '<section id="study-links" class="surface"></section>' : ''}
     ${related.length ? '<section class="surface"><h2>同主题题目</h2><ul class="plan">' + related.map(other =>
       '<li><a href="#practice/' + other.id + '">' + other.title + '</a></li>').join('') + '</ul></section>' : ''}
     </aside></div>`;
+  if (hasNotes) fillStudyLinks(main.querySelector('#study-links'), q);
   if (lesson) setupCognition(q.id, lesson);
   const draft = main.querySelector('#draft');
   draft.value = typeof state.drafts[q.id] === 'string' ? state.drafts[q.id] : '';
@@ -496,32 +490,19 @@ function setupTimer(modes) {
   return stop;
 }
 function noteCard(note) {
-  return `<a class="q-card" href="#note/${note.id}"><div class="meta"><span class="badge">${note.category}</span><span>${escapeHtml(note.group)}</span></div>
-  <h3>${escapeHtml(note.title)}</h3><p class="note-path small">${escapeHtml(note.path)}</p></a>`;
+  return `<a class="q-card" href="#note/${note.id}"><h3>${escapeHtml(note.title)}</h3>
+    <div class="meta"><span class="badge">${escapeHtml(note.category)}</span><span>${escapeHtml(note.group)}</span></div></a>`;
 }
-function noteRoutes() {
-  const groups = library.routes || [];
-  if (!groups.length) return '';
-  return '<div class="module-grid note-routes">' + groups.map(([label, detail, titles, category]) => {
-    const picks = titles.map(title => library.byName.get(normalize(title))?.find(note => note.name === title)).filter(Boolean);
-    const links = picks.map(note => '<li><a href="#note/' + note.id + '">' + escapeHtml(note.name) + '</a></li>');
-    links.push('<li><a href="#notes?category=' + encodeURIComponent(category) + '">查看' + escapeHtml(category) + '</a></li>');
-    return '<section class="surface"><h2>' + escapeHtml(label) + '</h2><p class="muted small space">' + escapeHtml(detail)
-      + '</p><ul class="plan small">' + links.join('') + '</ul></section>';
-  }).join('') + '</div>';
-}
-function showNotes(category) {
+function showArchive(category, loadingNote = false) {
   const filters = settings.notes;
-  if (category && categoryOrder.includes(category) && filters.part !== category) {
+  if (category !== null && (category === '' || categoryOrder.includes(category)) && filters.part !== category) {
     filters.part = category;
     filters.query = '';
     filters.page = 1;
   }
-  const header = `<header class="page-head"><span class="eyebrow">NOTEBOOK</span><h1>英语学习笔记</h1><p>在口语、写作、词汇和自己积累的故事之间查找练习素材。</p></header>`;
-  if (!hasNotes) {
-    main.innerHTML = header + '<p class="empty">个人笔记收录在所有者私密版。此版本可使用完整的公开回忆题与原创范例。</p>';
-    return;
-  }
+  const heading = loadingNote ? '原始笔记' : '原始笔记档案';
+  const header = `<a class="back" href="#notes">返回学习笔记</a><header class="page-head"><h1>${heading}</h1>
+    ${!loadingNote && library ? '<p>共 ' + library.notes.length + ' 篇。可搜标题、目录与正文。</p>' : ''}</header>`;
   if (!library) {
     main.innerHTML = header + (noteError
       ? '<div class="empty">笔记加载失败。 <button class="btn" id="retry">重试</button></div>'
@@ -530,20 +511,21 @@ function showNotes(category) {
     if (!noteError) loadNotes();
     return;
   }
-  main.innerHTML = header + noteRoutes() + `<div class="toolbar"><input type="search" id="query" placeholder="搜索笔记标题、目录或正文" aria-label="搜索笔记全文"></div>
+  main.innerHTML = header + `<div class="toolbar"><input type="search" id="query" placeholder="搜索笔记标题、目录或正文" aria-label="搜索笔记全文"></div>
   <div class="filters" aria-label="笔记分类">${chip('', '全部')}${categoryOrder.filter(c => library.counts[c]).map(c => chip(c, c + ' · ' + library.counts[c])).join('')}</div>
   <div class="result-line"><span id="count" role="status"></span></div><div id="results"></div>`;
   const results = main.querySelector('#results');
   const query = main.querySelector('#query');
   const pageSize = 24;
-  const sorted = [...library.notes].sort((a, b) => Number(b.featured) - Number(a.featured) || a.title.localeCompare(b.title, 'zh'));
+  const sorted = [...library.notes].sort((a, b) => a.title.localeCompare(b.title, 'zh'));
+  const searchIndex = new Map();
   function update() {
     const terms = normalize(filters.query.trim()).split(/\s+/).filter(Boolean);
     const matching = sorted.filter(note => {
       if (filters.part && note.category !== filters.part) return false;
       if (!terms.length) return true;
-      const haystack = normalize([note.title, note.path, note.body].join(' '));
-      return terms.every(term => haystack.includes(term));
+      if (!searchIndex.has(note.id)) searchIndex.set(note.id, normalize([note.title, note.path, note.body].join(' ')));
+      return terms.every(term => searchIndex.get(note.id).includes(term));
     });
     const pages = Math.max(1, Math.ceil(matching.length / pageSize));
     filters.page = Math.min(filters.page, pages);
@@ -565,7 +547,7 @@ function showNotes(category) {
   main.querySelectorAll('[data-part]').forEach(button => button.addEventListener('click', () => {
     filters.part = button.dataset.part;
     filters.page = 1;
-    if (location.hash.includes('?')) history.replaceState(null, '', '#notes');
+    history.replaceState(null, '', '#notes?view=archive' + (filters.part ? '&category=' + encodeURIComponent(filters.part) : ''));
     update();
   }));
   update();
@@ -661,13 +643,28 @@ function markdown(note) {
   }
   return content.join('');
 }
-function showNote(id) {
-  if (!library) { showNotes(); return; }
+function noteSection(body, heading) {
+  const lines = body.split(/\r?\n/);
+  const start = lines.findIndex(line => /^#{1,6}\s/.test(line) && line.trim() === heading);
+  if (start < 0) return null;
+  const level = heading.match(/^#+/)[0].length;
+  const sibling = new RegExp('^#{1,' + level + '}\\s');
+  const stop = lines.findIndex((line, index) => index > start && sibling.test(line));
+  return lines.slice(start, stop < 0 ? lines.length : stop).join('\n');
+}
+function showNote(id, params) {
+  if (!hasNotes) { showNotebook(params); return; }
+  if (!library) { showArchive(null, true); return; }
   const note = library.byId.get(id);
   if (!note) { showMissing(); return; }
-  main.innerHTML = `<a class="back" href="#notes">返回学习笔记</a><header class="page-head"><span class="eyebrow">${note.category}</span>
+  const heading = params.get('section');
+  const excerpt = heading ? noteSection(note.body, heading) : null;
+  const from = params.get('from');
+  const back = /^(guide|material)\/[a-z0-9-]+$/.test(from || '') ? '#' + from : '#notes?view=archive';
+  main.innerHTML = `<a class="back" href="${back}">${from && back !== '#notes?view=archive' ? '返回摘编' : '返回笔记档案'}</a><header class="page-head"><span class="eyebrow">${escapeHtml(note.category)}</span>
   <h1>${escapeHtml(note.title)}</h1><p class="note-path">${escapeHtml(note.path)}${note.excerpt ? ' · 英语学习相关章节' : ''}</p></header>
-  <article class="surface note-body">${markdown(note)}</article>`;
+  ${excerpt ? '<a class="btn note-full-link" href="#note/' + note.id + (from ? '?from=' + encodeURIComponent(from) : '') + '">看整篇原文</a>' : ''}
+  <article class="surface note-body">${markdown(excerpt ? {...note, body: excerpt} : note)}</article>`;
 }
 function showProgress() {
   const hasTransfer = key => {
@@ -739,10 +736,11 @@ function render(moveFocus = true) {
     showExpression(expressionById.get(id));
   }
   else if (page === 'speaking' || page === 'writing') showBank(page);
-  else if (page === 'notes') showNotes(new URLSearchParams(query).get('category'));
+  else if (page === 'notes') showNotebook(new URLSearchParams(query));
   else if (page === 'progress') showProgress();
   else if (page === 'sources') showSources();
-  else if (page === 'note') { section = 'notes'; showNote(id); }
+  else if (page === 'note') { section = 'notes'; showNote(id, new URLSearchParams(query)); }
+  else if (page === 'guide' || page === 'material') { section = 'notes'; showNotebookEntry(page, id); }
   else if (page === 'practice' && questionById.has(id)) {
     const q = questionById.get(id);
     section = q.kind;

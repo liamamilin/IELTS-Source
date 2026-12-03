@@ -12,7 +12,7 @@
 
 - `dist/speaking.js`、`dist/writing.js` 和 `dist/recalls-expanded.js` 存放有日期依据的练习题、题源、提纲与原创答案。`dist/speaking-season.js` 存放按换题季收录的口语题。
 - 题库按月筛选可追溯的公开记录。具体月份未核实的季题可以单独浏览，重复报告只占一个题目。
-- `dist/app.js` 实现题库、练习页和笔记库。草稿和进度保存在当前浏览器。
+- `dist/app.js` 实现题库、练习页和原始笔记档案，`dist/notebook.js` 实现按卡点浏览的练法、素材卡和题目关联。草稿和进度保存在当前浏览器。
 - `dist/cognition.js` 按题目 ID 存放认知练习，包括具体情境、选择反馈、判断依据和可自查的变式。编写新题时沿用 [项目内容原则](AGENTS.md)。
 - `dist/expression-judgments.js` 存放表达练习，从可确定的事实、要表达的差异和听者需要的信息推导英语表达。
 - `scripts/import-notes.py` 将本机 Obsidian 笔记生成可搜索的分类资料库。
@@ -30,3 +30,5 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory site-private/dist
 ```
 
 导入脚本读取笔记路径和正文，从跨主题笔记里提取相关段落，去除内容完全重复的笔记并保留已收录笔记所引用的本地附件。仅在云端的 iCloud 文件会被列为待下载。下载完成后可重新运行脚本补齐。原始笔记由 Obsidian 继续管理。
+
+私密站手工整理的练法与素材由 `site-private/dist/notebook.json` 提供，使用笔记与题目的 ID 建立关联。保留该文件即可重新导入原始笔记。仅导入 `notes.json` 时，可走「查原始笔记」浏览档案。
