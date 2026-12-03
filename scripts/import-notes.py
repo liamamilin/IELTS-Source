@@ -32,12 +32,15 @@ CATEGORIES = {
 def normalize(value):
     return unicodedata.normalize('NFC', value)
 
+def under(path, prefix):
+    return path == prefix or path.startswith(prefix + '/')
+
 def category_for(parts, profile):
     name = parts[-1]
     path = '/'.join(parts)
     for rule in profile.get('categories', []):
         prefix = rule['prefix']
-        if path == prefix or path.startswith(prefix + '/'):
+        if under(path, prefix):
             return rule['category']
     personal = (
         '个人输出库' in parts or '个人经验库' in name
@@ -92,16 +95,19 @@ def build_library(vault, profile):
             continue
         if re.search(r'\.\d{8}-\d{6}\.', parts[-1]):
             continue
+        path = '/'.join(parts)
+        if any(under(path, prefix) for prefix in profile.get('exclude', [])):
+            continue
         category = category_for(parts, profile)
         if not category and parts[:3] == LANGUAGE:
             continue
         try:
             if getattr(file.stat(), 'st_flags', 0) & 0x40000000:
-                pending.append('/'.join(parts))
+                pending.append(path)
                 continue
             body = file.read_text(encoding='utf-8-sig')
         except (OSError, UnicodeError):
-            unreadable.append('/'.join(parts))
+            unreadable.append(path)
             continue
         body = re.sub(r'\A---\s*\n[\s\S]*?\n---\s*\n', '', body, count=1).strip()
         excerpt = not category
@@ -112,7 +118,6 @@ def build_library(vault, profile):
             if not excerpt:
                 empty += 1
             continue
-        path = '/'.join(parts)
         digest = hashlib.sha256(' '.join(body.split()).encode()).hexdigest()
         if digest in seen:
             duplicates += 1
