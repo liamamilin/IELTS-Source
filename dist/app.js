@@ -9,6 +9,10 @@ const matchesMonth = (question, month) => recordedDates(question).some(date => d
 const questions = [...window.Speaking, ...window.Writing, ...window.SeasonSpeaking, ...window.SupplementalRecalls]
   .sort((a, b) => latestDate(b).localeCompare(latestDate(a)));
 const questionById = new Map(questions.map(question => [question.id, question]));
+const cognitionById = new Map(Object.entries(window.Cognition || {}));
+const expressions = window.ExpressionJudgments;
+const expressionById = new Map(expressions.map(lesson => [lesson.id, lesson]));
+const expressionByQuestion = new Map(expressions.map(lesson => [lesson.question, lesson]));
 const months = [7, 8, 9, 10, 11, 12];
 const hasNotes = window.IELTSEdition.privateNotes;
 const settings = Object.fromEntries(['speaking', 'writing', 'notes'].map(page => [
@@ -17,14 +21,16 @@ const settings = Object.fromEntries(['speaking', 'writing', 'notes'].map(page =>
 const labels = {speaking: '口语', writing: '写作', notes: '学习笔记'};
 const categoryOrder = ['个人素材', '口语', '写作', '词汇与表达', '英语语法', '听力', '阅读', '练习与复盘', '方法与计划'];
 const storageKey = 'ielts-source-practice-v1';
-let state = {saved: [], done: [], drafts: {}};
+let state = {saved: [], done: [], drafts: {}, reasoning: {}};
 let storageWorks = true;
 try {
   const previous = JSON.parse(localStorage.getItem(storageKey) || '{}');
   state = {
     saved: Array.isArray(previous.saved) ? previous.saved : [],
     done: Array.isArray(previous.done) ? previous.done : [],
-    drafts: previous.drafts && typeof previous.drafts === 'object' ? previous.drafts : {}
+    drafts: previous.drafts && typeof previous.drafts === 'object' ? previous.drafts : {},
+    reasoning: previous.reasoning && typeof previous.reasoning === 'object' && !Array.isArray(previous.reasoning)
+      ? previous.reasoning : {}
   };
 } catch {
   storageWorks = false;
@@ -109,8 +115,8 @@ function showHome() {
   const noteCount = library ? library.notes.length : (hasNotes ? '…' : '—');
   main.innerHTML = `<section class="hero">
     <div><span class="eyebrow">2026 年 7 月 1 日至 12 月 3 日</span><h1>雅思练习室</h1>
-    <p>从近期口语和写作回忆题开始。先计时作答，再对照英文范例，把能复用的表达放回自己的练习里。</p>
-    <div class="actions"><a class="btn primary" href="#speaking">练口语</a><a class="btn secondary" href="#writing">练写作</a></div></div>
+    <p>从你知道的事实和经历出发，判断该说什么，自己组织答案。换个情境，再试一次。</p>
+    <div class="actions"><a class="btn primary" href="#thinking">开始认知练习</a><a class="btn secondary" href="#speaking">练口语</a><a class="btn secondary" href="#writing">练写作</a></div></div>
     <div class="hero-graphic" aria-hidden="true"><span>Aa</span><i></i></div>
   </section>
   <section class="section" aria-labelledby="modules"><div class="section-title"><h2 id="modules">学习入口</h2></div><div class="module-grid">
@@ -122,6 +128,30 @@ function showHome() {
     <div class="cards">${questions.slice(0, 6).map(questionCard).join('')}</div>
   </section>`;
   if (hasNotes && !library && !noteError) loadNotes();
+}
+function showThinking() {
+  const paths = [
+    ['口语 Part 1', '用一个细节把短答说清', '先弄清问题问的是个人偏好、频率还是过去经历，再选能解释回答的一个细节。', 'paper-reading', 'garden'],
+    ['口语 Part 2', '找一段能让人听懂的经历', '判断题目要听众理解哪件事，再决定哪些人物、动作和变化值得用进故事。', 'teamwork', 'shelter-signs'],
+    ['口语 Part 3', '找出观点成立的条件', '从两个具体情况出发，解释结果为何会不同，再说自己的判断。', 'ecotourism', 'season-films-other-cultures'],
+    ['写作 Task 1 · A 类', '用比较写出概述', '先对齐指标和比较范围，再判断哪个差异能代表整张图。', 'retail-table', 'silk-workers'],
+    ['写作 Task 1 · G 类', '给收信人可以采取的下一步', '区分对方需要核实的事实、你能提供的证据，以及你希望对方做的事。', 'delayed-train', 'gt-newspaper-article-correction'],
+    ['写作 Task 2', '让理由能够支撑结论', '把命题范围和因果关系讲清，再检验你的例子是否真的支持立场。', 'language-class-size', 'public-health-responsibility']
+  ];
+  main.innerHTML = `<header class="page-head"><span class="eyebrow">REASONING PRACTICE</span><h1>认知练习</h1>
+    <p>认知大于表征。每题先做判断、自己作答，再换个情境检验你能否独立生成答案。</p></header>
+    <div class="module-grid thinking-paths">${paths.map(([label, title, detail, first, next]) => `<section class="surface stack path-card">
+      <span class="badge">${label}</span><h2>${title}</h2><p class="muted">${detail}</p>
+      <div class="actions">
+        <a class="btn primary" href="#practice/${first}" aria-label="开始练习 ${title}">开始练习</a>
+        <a class="btn" href="#practice/${next}" aria-label="换题练 ${questionById.get(next).title}">换题练</a>
+      </div>
+    </section>`).join('')}</div>
+    <section class="section" aria-labelledby="expressions"><div class="section-title"><h2 id="expressions">把判断写成英语</h2></div>
+      <div class="cards">${expressions.map(expressionCard).join('')}</div></section>`;
+}
+function expressionCard(lesson) {
+  return `<a class="q-card" href="#expression/${lesson.id}"><h3>${escapeHtml(lesson.title)}</h3><p>${escapeHtml(lesson.scene)}</p></a>`;
 }
 function showBank(page) {
   const filters = settings[page];
@@ -204,7 +234,109 @@ function studyLinks(speaking) {
   return `<section class="surface"><h2>翻看自己的素材</h2><ul class="study-links">${entries.map(([category, name]) =>
     '<li><a class="btn" href="#notes?category=' + encodeURIComponent(category) + '">' + name + '</a></li>').join('')}</ul></section>`;
 }
+function judgmentMarkup(lesson, choiceLanguage = '') {
+  return `<section class="surface thinking-block" id="judgment" aria-labelledby="judgment-heading">
+    ${choiceLanguage ? '' : '<span class="eyebrow">先做判断</span>'}
+    <h2 id="judgment-heading" tabindex="-1">${choiceLanguage ? '先做判断' : escapeHtml(lesson.title)}</h2>
+    <p class="thinking-scene">${escapeHtml(lesson.scene)}</p>
+    <form id="judge-form" class="thinking-form">
+      <fieldset><legend>${escapeHtml(lesson.ask)}</legend>
+        <div class="thinking-choices">${lesson.options.map(([choice], index) => `<label class="thinking-choice">
+          <input type="radio" name="judgment" value="${index}"><span${choiceLanguage ? ' lang="en"' : ''}>${escapeHtml(choice)}</span>
+        </label>`).join('')}</div>
+      </fieldset>
+      <button class="btn primary" id="judge-check" type="submit" disabled>检验判断</button>
+      <div id="judge-feedback" class="thinking-feedback" role="status" hidden>
+        <strong id="judge-result"></strong><p id="judge-detail"></p>
+      </div>
+    </form>
+    <details class="thinking-basis"><summary>看判断依据</summary><p>${escapeHtml(lesson.model)}</p></details>
+  </section>`;
+}
+function transferMarkup(lesson) {
+  return `<section class="surface thinking-block" id="transfer" aria-labelledby="transfer-heading">
+    <span class="eyebrow">迁移检验</span><h2 id="transfer-heading" tabindex="-1">换个情境再判断</h2>
+    <p class="thinking-scene" id="transfer-prompt">${escapeHtml(lesson.transfer.prompt)}</p>
+    <label for="transfer-draft" class="label">我的判断和理由</label>
+    <textarea id="transfer-draft" aria-describedby="transfer-prompt" placeholder="写下选什么、为什么，或哪个条件改变了结论。"></textarea>
+    <p class="small muted" id="transfer-status"></p>
+    <details class="thinking-basis"><summary>对照自查要点</summary><p>${escapeHtml(lesson.transfer.check)}</p></details>
+  </section>`;
+}
+function setupCognition(key, lesson) {
+  const previous = state.reasoning[key] || {};
+  const choice = Number.isInteger(previous.choice) && previous.choice >= 0 && previous.choice < lesson.options.length
+    ? previous.choice : null;
+  const entry = {
+    choice,
+    checked: previous.checked === true && choice !== null,
+    transfer: typeof previous.transfer === 'string' ? previous.transfer : ''
+  };
+  const form = main.querySelector('#judge-form');
+  const check = main.querySelector('#judge-check');
+  const feedback = main.querySelector('#judge-feedback');
+  const transfer = main.querySelector('#transfer-draft');
+  const transferStatus = main.querySelector('#transfer-status');
+  function saveEntry() {
+    state.reasoning[key] = entry;
+    persist();
+  }
+  function showFeedback() {
+    feedback.hidden = !entry.checked;
+    check.disabled = entry.choice === null;
+    if (!entry.checked) return;
+    const matched = entry.choice === lesson.correct;
+    feedback.dataset.result = matched ? 'matched' : 'review';
+    main.querySelector('#judge-result').textContent = matched ? '这个判断有依据' : '再核对一个条件';
+    main.querySelector('#judge-detail').textContent = lesson.options[entry.choice][1];
+  }
+  if (entry.choice !== null) form.elements.judgment.value = String(entry.choice);
+  showFeedback();
+  form.addEventListener('change', () => {
+    entry.choice = Number(form.elements.judgment.value);
+    entry.checked = false;
+    saveEntry();
+    showFeedback();
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (entry.choice === null) return;
+    entry.checked = true;
+    saveEntry();
+    showFeedback();
+  });
+  function updateTransferStatus() {
+    transferStatus.textContent = storageWorks ? '判断与变式草稿保存在当前浏览器' : '当前浏览器无法保存草稿';
+  }
+  transfer.value = entry.transfer;
+  updateTransferStatus();
+  transfer.addEventListener('input', () => {
+    entry.transfer = transfer.value;
+    saveEntry();
+    updateTransferStatus();
+  });
+  main.querySelectorAll('[data-jump]').forEach(button => button.addEventListener('click', () => {
+    const target = document.getElementById(button.dataset.jump);
+    const heading = target.querySelector('h2, textarea');
+    heading.focus({preventScroll: true});
+    target.scrollIntoView({block: 'start'});
+  }));
+}
+function showExpression(lesson) {
+  const linked = questionById.get(lesson.question);
+  main.innerHTML = `<a class="back" href="#thinking">返回认知练习</a>
+    <header class="page-head"><span class="eyebrow">表达判断</span><h1>${escapeHtml(lesson.title)}</h1></header>
+    <div class="expression-page stack">
+      ${judgmentMarkup(lesson, 'en')}
+      ${transferMarkup(lesson)}
+      <details class="surface"><summary>对照英文表达</summary><p>${escapeHtml(lesson.bridge)}</p></details>
+      <p><a class="btn" href="#practice/${linked.id}">应用到${escapeHtml(linked.title)}</a></p>
+    </div>`;
+  setupCognition('expression:' + lesson.id, lesson);
+}
 function showQuestion(q) {
+  const lesson = cognitionById.get(q.id);
+  const expression = expressionByQuestion.get(q.id);
   const speaking = q.kind === 'speaking';
   const part2 = q.part === 'Part 2';
   const timerModes = speaking
@@ -213,21 +345,35 @@ function showQuestion(q) {
   const chart = q.chart ? tableMarkup(q.chart.headers.map(escapeHtml), q.chart.rows.map(row => row.map(escapeHtml)), '根据回忆主题重编的练习材料') : '';
   const related = questions.filter(other => other.id !== q.id && other.kind === q.kind && other.topic === q.topic).slice(0, 3);
   main.innerHTML = `<a class="back" href="#${q.kind}">返回${labels[q.kind]}题库</a><div class="sheet-shell">
-    <div class="stack"><article class="surface question">
+    <div class="stack">
+    ${lesson ? `<nav class="thinking-jumps" aria-label="本题练习">
+      <button type="button" class="btn" data-jump="judgment">做判断</button>
+      <button type="button" class="btn" data-jump="own-answer">自己作答</button>
+      <button type="button" class="btn" data-jump="transfer">试变式</button>
+      <button type="button" class="btn" data-jump="compare-answer">对照范例</button>
+    </nav>` : ''}
+    <article class="surface question">
       <div class="meta"><span class="badge">${q.part}</span><span>${q.module || q.topic}</span><span>${recallTime(q)}</span><span>${q.evidence}</span></div>
       <h1>${q.title}</h1><p class="prompt" lang="en">${escapeHtml(q.prompt)}</p><div lang="en">${list(q.cues, 'cues')}${chart}</div>
       <div class="source">出处 · ${[q.source, ...(q.extraSources || [])].map(sourceLink).join(' · ')}
         ${q.otherDates?.length ? '<br>其他公开记录 · ' + q.otherDates.map(dateText).join('、') : ''}</div>
     </article>
-    <section class="surface"><label for="draft" class="label">${speaking ? '我的口语提纲' : '我的写作草稿'}</label>
+    ${lesson ? judgmentMarkup(lesson) : ''}
+    <section class="surface" id="own-answer"><label for="draft" class="label">${speaking ? '我的口语提纲' : '我的写作草稿'}</label>
       <textarea id="draft" lang="en" placeholder="${speaking ? '记关键词、故事细节或复盘笔记…' : '在这里写英文答案…'}"></textarea>
       <p class="small muted" id="draftStatus" aria-live="polite"></p>
     </section>
-    <details class="surface"><summary>看作答思路</summary>${list(q.plan, 'plan')}</details>
+    ${lesson ? transferMarkup(lesson) : ''}
+    <section class="sample-section" id="compare-answer">
+    ${lesson ? '<h2 tabindex="-1">对照作答</h2>' : ''}
+    <details class="surface"><summary>对照作答提纲</summary>${list(q.plan, 'plan')}</details>
     <details class="surface" id="sample"><summary>看原创英文范例${q.minimum ? ' · ' + countWords(q.answer) + ' 词' : ''}</summary>
+      ${lesson?.bridge ? '<p class="thinking-bridge">' + escapeHtml(lesson.bridge) + '</p>' : ''}
       <div class="answer" lang="en">${paragraphs(q.answer)}</div>
       ${speaking && 'speechSynthesis' in window ? '<div class="actions space"><button class="btn" id="read" type="button">朗读范例</button><button class="btn" id="silence" type="button">停止朗读</button></div>' : ''}
-    </details></div>
+    </details>
+    ${expression ? '<a class="btn expression-link" href="#expression/' + expression.id + '">练习表达 · ' + escapeHtml(expression.title) + '</a>' : ''}
+    </section></div>
     <aside class="stack"><section class="surface" aria-label="训练计时">
       <h2>练习计时</h2><p class="small muted space" id="timerLabel"></p><output id="clock" class="timer" aria-live="off"></output>
       <div class="actions"><button class="btn primary" id="start" type="button">开始</button><button class="btn" id="reset" type="button">重置</button></div>
@@ -239,6 +385,7 @@ function showQuestion(q) {
     ${related.length ? '<section class="surface"><h2>同主题题目</h2><ul class="plan">' + related.map(other =>
       '<li><a href="#practice/' + other.id + '">' + other.title + '</a></li>').join('') + '</ul></section>' : ''}
     </aside></div>`;
+  if (lesson) setupCognition(q.id, lesson);
   const draft = main.querySelector('#draft');
   draft.value = typeof state.drafts[q.id] === 'string' ? state.drafts[q.id] : '';
   function updateDraftStatus() {
@@ -523,15 +670,25 @@ function showNote(id) {
   <article class="surface note-body">${markdown(note)}</article>`;
 }
 function showProgress() {
+  const hasTransfer = key => {
+    const value = state.reasoning[key]?.transfer;
+    return typeof value === 'string' && value.trim().length > 0;
+  };
   const groups = [
     ['已完成', state.done.filter(id => questionById.has(id))],
+    ['有变式作答', Object.keys(state.reasoning).filter(id => questionById.has(id) && hasTransfer(id))],
     ['收藏题目', state.saved.filter(id => questionById.has(id))],
     ['有草稿的题目', Object.keys(state.drafts).filter(id => questionById.has(id))]
   ];
-  main.innerHTML = `<header class="page-head"><span class="eyebrow">MY PRACTICE</span><h1>我的练习</h1><p>草稿、收藏和完成记录保存在当前浏览器。</p></header>` + groups.map(([name, ids]) =>
+  main.innerHTML = `<header class="page-head"><span class="eyebrow">MY PRACTICE</span><h1>我的练习</h1><p>草稿、变式作答、收藏和完成记录保存在当前浏览器。</p></header>` + groups.map(([name, ids]) =>
     `<section class="section"><div class="section-title"><h2>${name}</h2><span class="muted">${ids.length} 道</span></div>
     ${ids.length ? '<div class="cards">' + [...ids].reverse().map(id => questionCard(questionById.get(id))).join('') + '</div>'
       : '<p class="empty">暂无记录。</p>'}</section>`).join('');
+  const draftedExpressions = expressions.filter(lesson => hasTransfer('expression:' + lesson.id));
+  if (draftedExpressions.length) {
+    main.insertAdjacentHTML('beforeend', `<section class="section"><div class="section-title"><h2>有作答的表达变式</h2></div>
+      <div class="cards">${draftedExpressions.map(expressionCard).join('')}</div></section>`);
+  }
 }
 function showSources() {
   const official = ['IELTS 官方考试形式', 'https://www.ielts.org/take-a-test/test-types/ielts-academic-test'];
@@ -559,7 +716,7 @@ function showSources() {
     <li>日期根据题源标为考试日期、公开报告日、记录日或月份。相同题目只保留一个条目。多个可核对的月份会分别计入月度表，去重后全站数量见末行。</li>
     <li>换题季题单按 9–12 月当前可查的汇编标注。具体月份无法核实时，归入换题季一栏。</li>
     <li>标记为图表或布局改编的条目使用独立设计的练习数据，范文按站内图表作答。</li>
-    <li>英文范例为本网站原创示范。写作训练按 Task 1 约 20 分钟、至少 150 词，Task 2 约 40 分钟、至少 250 词设置。 ${sourceLink(official)} · ${sourceLink(gt)}</li>
+    <li>认知练习里的情境和变式为本网站设计，英文范例为原创示范。写作训练按 Task 1 约 20 分钟、至少 150 词，Task 2 约 40 分钟、至少 250 词设置。 ${sourceLink(official)} · ${sourceLink(gt)}</li>
   </ul></section>
   <section class="surface"><h2>查阅更大的题源档案</h2><ul class="source-list">${archives.map(source => '<li>' + sourceLink(source) + '</li>').join('')}</ul></section>
   <section class="surface"><h2>站内题目的公开出处</h2><ul class="source-list">${sources.map(source => '<li>' + sourceLink(source) + '</li>').join('')}</ul></section></div>`;
@@ -576,6 +733,11 @@ function render(moveFocus = true) {
   activePath = path;
   let section = page;
   if (page === 'home') showHome();
+  else if (page === 'thinking') showThinking();
+  else if (page === 'expression' && expressionById.has(id)) {
+    section = 'thinking';
+    showExpression(expressionById.get(id));
+  }
   else if (page === 'speaking' || page === 'writing') showBank(page);
   else if (page === 'notes') showNotes(new URLSearchParams(query).get('category'));
   else if (page === 'progress') showProgress();

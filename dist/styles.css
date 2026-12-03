@@ -157,7 +157,7 @@ thead { background: var(--mint); }
 @media (max-width: 650px) {
   .frame { width: calc(100% - 28px); }
   .topbar-inner { flex-direction: column; align-items: stretch; gap: 9px; padding: 13px 0 9px; }
-  .topbar nav { justify-content: space-between; gap: 0; }
+  .topbar nav { justify-content: space-between; gap: 0; flex-wrap: wrap; }
   nav a { font-size: .82rem; padding-inline: 7px; }
   main { padding-top: 21px; }
   .hero { grid-template-columns: 1fr; min-height: auto; padding: 27px 23px; }
@@ -176,3 +176,36 @@ thead { background: var(--mint); }
 .note-routes a { text-decoration: underline; text-underline-offset: 3px; }
 .note-image { display: block; max-width: 100%; height: auto; margin: 8px 0; }
 .note-body audio { max-width: 100%; }
+.thinking-paths .path-card { align-content: start; gap: 11px; }
+.path-card .badge { justify-self: start; }
+.path-card h2 { font-size: 1.26rem; }
+.path-card .actions { margin-top: 5px; }
+.thinking-jumps { flex-wrap: wrap; gap: 7px; white-space: normal; }
+.thinking-jumps .btn { min-height: 38px; }
+.thinking-block { border-top: 3px solid #7f9d89; }
+.thinking-block h2, .sample-section h2 { margin-top: 6px; }
+.thinking-scene { margin: 14px 0 16px; }
+.thinking-form { display: grid; gap: 12px; }
+.thinking-form fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.thinking-form legend { padding: 0; margin: 0 0 10px; font-weight: 700; }
+.thinking-choices { display: grid; gap: 8px; }
+.thinking-choice {
+  display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 10px 12px;
+  border: 1px solid #b9cabc; border-radius: 9px; cursor: pointer;
+}
+.thinking-choice:hover, .thinking-choice:has(input:checked) { background: var(--mint); border-color: #83a790; }
+.thinking-choice input { flex: none; margin: 0; accent-color: var(--deep); }
+.thinking-form .btn { justify-self: start; }
+.thinking-feedback { padding: 11px 13px; border-radius: 9px; border: 1px solid #b8d2bf; background: #edf5eb; }
+.thinking-feedback[data-result="review"] { border-color: #e7d19e; background: #fbf1d9; }
+.thinking-feedback p { margin-top: 4px; }
+.thinking-basis { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 11px; }
+.thinking-basis summary { cursor: pointer; font-weight: 700; }
+.thinking-basis[open] summary { margin-bottom: 7px; }
+.thinking-block textarea { min-height: 104px; }
+.sample-section { display: grid; gap: 10px; }
+.sample-section h2 { font-size: 1.27rem; }
+.thinking-bridge { padding: 10px 12px; background: var(--mint); border-radius: 8px; margin-bottom: 13px; }
+.expression-page { max-width: 760px; }
+.expression-link { justify-self: start; }
+#judgment, #transfer, #own-answer, #compare-answer { scroll-margin-top: 16px; }
