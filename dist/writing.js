@@ -225,5 +225,49 @@ In 1851, 280 mills employed 49,000 workers. Ten years later there were 420 facto
 Both figures went down over the rest of the period. In 1881 there were 335 factories with 28,000 workers. By 1901 the number of mills had fallen by a further 75 to 260, and the workforce had dropped to 17,000. The average size of a factory was then about 65 workers, less than half its 1851 level.
 `, {evidence:'图表改编 · 有日期的回忆', chart:{headers:['Year','Silk factories','Employees'],rows:[[1851,280,'49,000'],[1861,420,'44,000'],[1881,335,'28,000'],[1901,260,'17,000']]}});
 
+
+  essay('adult-literacy-barriers', '2026-12-02', '成人读写困难及政府对策', '教育',
+    'Some adults still struggle to read and write. What disadvantages can they face, and what could governments do to improve their situation?',
+    reddit('1yb4paj/happy_with_what_i_got'),
+    ['分别说明工作机会和公共服务的门槛', '把课程可及性与公共信息简化配对', '给出成人能持续参加的具体条件'], `
+Adults with limited literacy often lose opportunities because routine tasks assume they can understand and produce written information. Governments can help by making practical tuition accessible and by making essential services easier to use while people develop those skills.
+
+One disadvantage concerns work. A capable employee may be able to repair equipment or deal with customers but still miss a promotion if applying requires a long online form or a written assessment. Limited literacy can also make routine public services harder to navigate. Someone who cannot understand a letter from a hospital may miss an appointment, while a tenant who struggles to read a contract may find it difficult to check what a landlord has agreed to do. Asking relatives for help can be a reasonable short-term response, but it leaves adults dependent on somebody else's time and may require them to share personal information.
+
+Publicly funded classes could address these barriers if they are designed around adult life. Lessons at libraries or community centres can use real materials such as work rotas, labels and application forms. Offering classes outside working hours, providing childcare and keeping enrolment confidential would make attendance easier for people who might otherwise stay away. The government should also ensure that essential notices use plain language and that users can reach a person by phone or in person. Those options would help residents deal with urgent issues while classes build longer-term independence.
+
+In conclusion, literacy support can improve both employment prospects and access to services. Practical lessons and more accessible public information would give adults help now and a greater ability to manage written tasks on their own later.
+`, '考生自述 · 公开分享日');
+
+  essay('commercial-space-tourism', '2026-12-02', '商业太空旅游是积极发展吗', '科技',
+    'Commercial companies are beginning to offer trips into space for private customers. Do you consider this a positive or negative development?',
+    reddit('1ya98ci/got_my_results_in_less_than_30_hours_messed_up'),
+    ['承认商业需求可能支持工程创新', '衡量排放和公共机会成本', '给出当前条件下的总体判断'], `
+Private companies have begun offering customers the opportunity to travel beyond the Earth. Such trips could support some useful engineering advances, but I consider the expansion of space tourism mainly negative at present because its benefits are narrowly shared and its wider costs are difficult to justify.
+
+There is a case for allowing the industry to develop. If companies can sell flights, they have an additional source of money for improving launch systems and training engineers. A system that can be used repeatedly may eventually be less expensive than one that needs to be rebuilt after every launch. Some technical advances could in time support projects with a public purpose, such as carrying research instruments. The difficulty is that the needs of leisure passengers and those of scientists are often different. A brief tourist flight does not automatically lead to better scientific equipment or cheaper access for universities.
+
+The costs are more immediate. Launches require substantial energy, and regular tourist flights would add to the environmental effects of an activity from which very few people currently benefit. In addition, local authorities may be expected to provide infrastructure or emergency services near launch sites. If taxpayers are asked to carry part of the cost, it is reasonable to ask what they gain in return. Public investment would be easier to defend where it supports clearly defined aims such as monitoring forests, improving communications or conducting research.
+
+Overall, commercial passenger flights are an impressive technical achievement, but making them a regular entertainment product is hard to justify under current conditions. A stronger case would require demonstrably lower environmental costs and wider benefits beyond the people who can afford a ticket.
+`, '考生自述 · 公开分享日');
+
+  essay('public-health-responsibility', '2026-12-01', '公共健康靠政府还是个人', '健康',
+    'Some people say governments should take greater responsibility for improving public health. Others think that people themselves should take the main responsibility. Discuss both views and give your opinion.',
+    reddit('1y9gmda/got_my_results_im_grateful'),
+    ['解释个人有可持续的日常选择', '说明政府如何改变选择条件', '明确公共政策与个人行动的分工'], `
+There is disagreement about whether governments or individuals should do more to improve public health. Individuals clearly make choices that affect their own health, but I believe governments have the greater responsibility because they determine many of the conditions under which those choices are made.
+
+People who favour individual responsibility point out that public policy cannot decide what every person eats, how much they exercise or whether they ask for medical advice. A person who builds some physical activity into a regular routine can often do more for their health than someone who goes for an occasional check-up and changes nothing afterwards. Personal involvement matters especially when a treatment depends on decisions made at home, such as following a prescribed exercise programme. People are also more likely to sustain a habit when it fits their interests and timetable.
+
+However, access to healthy options varies considerably. A person who works irregular hours may find it difficult to attend a clinic that is open only during the working day. A family may want their children to walk to school but live beside a road with no safe crossing. These problems require public decisions about clinic opening hours, transport planning and the use of local budgets. Governments can also act on risks that one person cannot control, such as poor air quality. An individual can avoid a busy street on certain days, but only collective action can substantially reduce pollution across a city.
+
+In conclusion, people should take practical steps to protect their health, and governments should make those steps accessible. A good policy gives individuals real choices and deals with public risks that no one can manage alone.
+`, '考生自述 · 公开分享日');
+
+  const classSize = bank.find(item => item.id === 'language-class-size');
+  classSize.otherDates = ['2026-09-30', '2026-10-14', '2026-11-04'];
+  classSize.extraSources = [['IELTS Writing Practice · 往期重复报告', 'https://ieltswritingpractice.app/recent-ielts-writing-questions/2026-12/']];
+
   return bank;
 })();

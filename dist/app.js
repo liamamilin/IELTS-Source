@@ -1,7 +1,13 @@
 'use strict';
 
 const main = document.querySelector('#main');
-const questions = [...window.Speaking, ...window.Writing].sort((a, b) => b.date.localeCompare(a.date));
+const archivePeriod = '2026-09-to-12';
+const archiveLabel = '9–12 月换题季';
+const recordedDates = question => [question.date, ...(question.otherDates || [])].filter(Boolean);
+const latestDate = question => recordedDates(question).reduce((latest, date) => date > latest ? date : latest, '');
+const matchesMonth = (question, month) => recordedDates(question).some(date => date.slice(5, 7) === month);
+const questions = [...window.Speaking, ...window.Writing, ...window.SeasonSpeaking, ...window.SupplementalRecalls]
+  .sort((a, b) => latestDate(b).localeCompare(latestDate(a)));
 const questionById = new Map(questions.map(question => [question.id, question]));
 const months = [7, 8, 9, 10, 11, 12];
 const hasNotes = window.IELTSEdition.privateNotes;
@@ -44,6 +50,9 @@ const sourceLink = source => '<a target="_blank" rel="noopener noreferrer" href=
 function dateText(date) {
   const [, month, day] = date.split('-');
   return '2026 年 ' + Number(month) + ' 月' + (day ? ' ' + Number(day) + ' 日' : '');
+}
+function recallTime(question) {
+  return question.date ? dateText(question.date) : archiveLabel;
 }
 function persist() {
   try {
@@ -89,7 +98,7 @@ function loadNotes() {
 function questionCard(q) {
   const done = state.done.includes(q.id) ? '<span>已完成</span>' : '';
   return `<a class="q-card" href="#practice/${q.id}">
-    <div class="meta"><span class="badge">${q.part}</span><span>${q.module || q.topic}</span><span>${dateText(q.date)}</span>${done}</div>
+    <div class="meta"><span class="badge">${q.part}</span><span>${q.module || q.topic}</span><span>${recallTime(q)}</span>${done}</div>
     <h3>${q.title}</h3><p lang="en">${escapeHtml(q.prompt)}</p>
   </a>`;
 }
@@ -105,8 +114,8 @@ function showHome() {
     <div class="hero-graphic" aria-hidden="true"><span>Aa</span><i></i></div>
   </section>
   <section class="section" aria-labelledby="modules"><div class="section-title"><h2 id="modules">学习入口</h2></div><div class="module-grid">
-    ${module('speaking','SPEAKING','口语题库','Part 1 简答 · Part 2 话题卡 · Part 3 讨论',window.Speaking.length)}
-    ${module('writing','WRITING','写作题库','A 类图表 · G 类书信 · Task 2 议论文',window.Writing.length,'warm')}
+    ${module('speaking','SPEAKING','口语题库','Part 1 简答 · Part 2 话题卡 · Part 3 讨论',questions.filter(q => q.kind === 'speaking').length)}
+    ${module('writing','WRITING','写作题库','A 类图表 · G 类书信 · Task 2 议论文',questions.filter(q => q.kind === 'writing').length,'warm')}
     ${module('notes','NOTEBOOK','英语学习笔记','个人素材、表达框架与各科笔记',noteCount)}
   </div></section>
   <section class="section" aria-labelledby="latest"><div class="section-title"><h2 id="latest">近期练习题</h2><a class="small" href="#sources">题源与日期说明</a></div>
@@ -124,7 +133,7 @@ function showBank(page) {
     <p>${speaking ? '先用自己的经历回答，再打开示范对照。' : '在限时草稿里完成作答，再与范文和提纲对照。'}</p></header>
   <div class="toolbar">
     <input type="search" id="query" placeholder="搜索中英文题目" aria-label="搜索中英文题目">
-    <select id="month" aria-label="月份">${option('', '全部月份')}${months.map(month => option(String(month).padStart(2, '0'), month + ' 月')).join('')}</select>
+    <select id="month" aria-label="月份或换题季">${option('', '全部时间')}${months.map(month => option(String(month).padStart(2, '0'), month + ' 月')).join('')}${speaking ? option(archivePeriod, archiveLabel + ' · 月份未核实') : ''}</select>
     <select id="topic" aria-label="主题">${option('', '全部主题')}${topics.map(topic => option(topic, topic)).join('')}</select>
     <button class="btn primary" id="random" type="button">随机抽题</button>
   </div><div class="filters" aria-label="题型">${chip('', '全部题型')}${types.map(type => chip(type, type)).join('')}</div>
@@ -134,31 +143,51 @@ function showBank(page) {
   const query = main.querySelector('#query');
   const month = main.querySelector('#month');
   const topic = main.querySelector('#topic');
+  const pageSize = 24;
   let matching = [];
   function update() {
     const needle = normalize(filters.query.trim());
     matching = bank.filter(q => {
       const type = q.module || (q.part === 'Task 1' ? 'A 类图表' : '');
       return (!filters.part || q.part === filters.part || type === filters.part)
-        && (!filters.month || q.date.slice(5, 7) === filters.month)
+        && (!filters.month || (filters.month === archivePeriod ? q.period === archivePeriod && !q.date : matchesMonth(q, filters.month)))
         && (!filters.topic || q.topic === filters.topic)
         && (!needle || normalize([q.title, q.topic, q.prompt, ...(q.cues || [])].join(' ')).includes(needle));
     });
     main.querySelector('#count').textContent = matching.length + ' 道题';
     main.querySelectorAll('[data-part]').forEach(button => button.setAttribute('aria-pressed', button.dataset.part === filters.part));
     random.disabled = matching.length === 0;
+    const pages = Math.max(1, Math.ceil(matching.length / pageSize));
+    filters.page = Math.max(1, Math.min(filters.page, pages));
+    const start = (filters.page - 1) * pageSize;
     results.innerHTML = matching.length
-      ? '<div class="cards">' + matching.map(questionCard).join('') + '</div>'
+      ? '<div class="cards">' + matching.slice(start, start + pageSize).map(questionCard).join('') + '</div>'
       : '<p class="empty">没有符合条件的题目。可以清空关键词或调整筛选。</p>';
+    if (pages > 1) {
+      results.insertAdjacentHTML('beforeend', `<div class="pagination" aria-label="题库分页">
+        <button class="btn" type="button" id="previous-page" ${filters.page === 1 ? 'disabled' : ''}>上一页</button>
+        <span>第 ${filters.page} / ${pages} 页</span>
+        <button class="btn" type="button" id="next-page" ${filters.page === pages ? 'disabled' : ''}>下一页</button></div>`);
+      const turnPage = offset => {
+        filters.page += offset;
+        update();
+        const first = results.querySelector('.q-card');
+        first.focus({preventScroll: true});
+        first.scrollIntoView({block: 'start'});
+      };
+      results.querySelector('#previous-page').addEventListener('click', () => turnPage(-1));
+      results.querySelector('#next-page').addEventListener('click', () => turnPage(1));
+    }
   }
   query.value = filters.query;
   month.value = filters.month;
   topic.value = filters.topic;
-  query.addEventListener('input', () => { filters.query = query.value; update(); });
-  month.addEventListener('change', () => { filters.month = month.value; update(); });
-  topic.addEventListener('change', () => { filters.topic = topic.value; update(); });
+  query.addEventListener('input', () => { filters.query = query.value; filters.page = 1; update(); });
+  month.addEventListener('change', () => { filters.month = month.value; filters.page = 1; update(); });
+  topic.addEventListener('change', () => { filters.topic = topic.value; filters.page = 1; update(); });
   main.querySelectorAll('[data-part]').forEach(button => button.addEventListener('click', () => {
     filters.part = button.dataset.part;
+    filters.page = 1;
     update();
   }));
   random.addEventListener('click', () => go('practice/' + matching[Math.floor(Math.random() * matching.length)].id));
@@ -185,9 +214,10 @@ function showQuestion(q) {
   const related = questions.filter(other => other.id !== q.id && other.kind === q.kind && other.topic === q.topic).slice(0, 3);
   main.innerHTML = `<a class="back" href="#${q.kind}">返回${labels[q.kind]}题库</a><div class="sheet-shell">
     <div class="stack"><article class="surface question">
-      <div class="meta"><span class="badge">${q.part}</span><span>${q.module || q.topic}</span><span>${dateText(q.date)}</span><span>${q.evidence}</span></div>
+      <div class="meta"><span class="badge">${q.part}</span><span>${q.module || q.topic}</span><span>${recallTime(q)}</span><span>${q.evidence}</span></div>
       <h1>${q.title}</h1><p class="prompt" lang="en">${escapeHtml(q.prompt)}</p><div lang="en">${list(q.cues, 'cues')}${chart}</div>
-      <div class="source">出处 · ${sourceLink(q.source)}</div>
+      <div class="source">出处 · ${[q.source, ...(q.extraSources || [])].map(sourceLink).join(' · ')}
+        ${q.otherDates?.length ? '<br>其他公开记录 · ' + q.otherDates.map(dateText).join('、') : ''}</div>
     </article>
     <section class="surface"><label for="draft" class="label">${speaking ? '我的口语提纲' : '我的写作草稿'}</label>
       <textarea id="draft" lang="en" placeholder="${speaking ? '记关键词、故事细节或复盘笔记…' : '在这里写英文答案…'}"></textarea>
@@ -506,22 +536,33 @@ function showProgress() {
 function showSources() {
   const official = ['IELTS 官方考试形式', 'https://www.ielts.org/take-a-test/test-types/ielts-academic-test'];
   const gt = ['IELTS G 类写作要求', 'https://ielts.org/take-a-test/test-types/ielts-general-training-test/ielts-general-training-format-writing'];
-  const counts = months.map(month => {
-    const match = q => Number(q.date.slice(5, 7)) === month;
-    return [month + ' 月', window.Speaking.filter(match).length, window.Writing.filter(match).length];
-  });
-  const sources = Array.from(new Map(questions.map(q => [q.source[1], q.source])).values());
+  const countRow = (label, relevant) => [
+    label, ...['Part 1', 'Part 2', 'Part 3', 'Task 1', 'Task 2'].map(part => relevant.filter(q => q.part === part).length)
+  ];
+  const counts = months.map(month => countRow(month + ' 月', questions.filter(q => matchesMonth(q, String(month).padStart(2, '0')))));
+  counts.push(countRow('9–12 月季题 · 月份未核实', questions.filter(q => q.period === archivePeriod && !q.date)));
+  counts.push(countRow('去重后全站', questions));
+  const sources = Array.from(new Map(questions.flatMap(q => [q.source, ...(q.extraSources || [])]).map(source => [source[1], source])).values());
+  const archives = [
+    ['Langujet · 7–9 月口语和写作回忆', 'https://langujet.com/ielts-recent-questions/'],
+    ['Ashore · 9–12 月口语季题', 'https://tryashore.com/ielts/speaking/questions/2026-september-december'],
+    ['Ieltsa · 口语 Part 3 题目与相关话题卡', 'https://ieltsactualtests.com/speaking/part-3'],
+    ['IELTS Writing Practice · 写作月度档案', 'https://ieltswritingpractice.app/recent-ielts-writing-questions/'],
+    ['Oxford English Global · 11 月写作 Task 2 回忆', 'https://www.oxfordenglishglobal.com/blog/ielts-writing-task-2-questions-november-2026/']
+  ];
   main.innerHTML = `<header class="page-head"><h1>题源与收录说明</h1><p>2026 年 7 月 1 日至 12 月 3 日 · 公开考生回忆与题源汇编</p></header>
   <div class="stack">
   <section class="surface"><h2>按月收录</h2>
-  ${tableMarkup(['月份','口语题数','写作题数'], counts)}
+  ${tableMarkup(['时间','口语 Part 1','口语 Part 2','口语 Part 3','写作 Task 1','写作 Task 2'], counts)}
   <ul class="plan">
-    <li>收录能定位到公开来源的代表性题目，题干用英文改写。回忆仅提供主题时，补写练习提示。</li>
-    <li>日期根据题源标为考试日期、公开报告日、记录日或月份。公开报告日可能晚于考试日。</li>
+    <li>收录公开考生回忆、带日期的题库记录，以及换题季专题汇编。题干以英文重新表述，题卡和追问的补写会标明依据。</li>
+    <li>日期根据题源标为考试日期、公开报告日、记录日或月份。相同题目只保留一个条目。多个可核对的月份会分别计入月度表，去重后全站数量见末行。</li>
+    <li>换题季题单按 9–12 月当前可查的汇编标注。具体月份无法核实时，归入换题季一栏。</li>
     <li>标记为图表或布局改编的条目使用独立设计的练习数据，范文按站内图表作答。</li>
     <li>英文范例为本网站原创示范。写作训练按 Task 1 约 20 分钟、至少 150 词，Task 2 约 40 分钟、至少 250 词设置。 ${sourceLink(official)} · ${sourceLink(gt)}</li>
   </ul></section>
-  <section class="surface"><h2>公开题源</h2><ul class="source-list">${sources.map(source => '<li>' + sourceLink(source) + '</li>').join('')}</ul></section></div>`;
+  <section class="surface"><h2>查阅更大的题源档案</h2><ul class="source-list">${archives.map(source => '<li>' + sourceLink(source) + '</li>').join('')}</ul></section>
+  <section class="surface"><h2>站内题目的公开出处</h2><ul class="source-list">${sources.map(source => '<li>' + sourceLink(source) + '</li>').join('')}</ul></section></div>`;
 }
 function showMissing() {
   main.innerHTML = '<p class="empty">找不到这条内容。<a class="btn" href="#home">返回总览</a></p>';

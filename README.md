@@ -6,7 +6,8 @@
 
 在项目根目录运行 `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist`，然后打开 [本机预览](http://127.0.0.1:4173/)。项目无需安装依赖或构建。
 
-- `dist/speaking.js` 和 `dist/writing.js` 存放练习题、题源、提纲与原创答案。
+- `dist/speaking.js`、`dist/writing.js` 和 `dist/recalls-expanded.js` 存放有日期依据的练习题、题源、提纲与原创答案。`dist/speaking-season.js` 存放按换题季收录的口语题。
+- 题库按月筛选可追溯的公开记录。具体月份未核实的季题可以单独浏览，重复报告只占一个题目。
 - `dist/app.js` 实现题库、练习页和笔记库。草稿和进度保存在当前浏览器。
 - `scripts/import-notes.py` 将本机 Obsidian 笔记生成可搜索的分类资料库。
 
