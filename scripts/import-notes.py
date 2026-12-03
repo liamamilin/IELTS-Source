@@ -81,7 +81,7 @@ def relevant_sections(body):
     return '\n\n'.join(line.strip() for line in body.splitlines()
                        if ENGLISH_PASSAGE.search(line) and not line.startswith(('http', '![[')))
 
-def build_library(vault, profile):
+def build_library(vault, profile, read_cloud):
     notes = []
     unreadable = []
     seen = set()
@@ -102,10 +102,15 @@ def build_library(vault, profile):
         if not category and parts[:3] == LANGUAGE:
             continue
         try:
-            if getattr(file.stat(), 'st_flags', 0) & 0x40000000:
+            info = file.stat()
+            cloud = bool(getattr(info, 'st_flags', 0) & 0x40000000)
+            if cloud and not read_cloud:
                 pending.append(path)
                 continue
             body = file.read_text(encoding='utf-8-sig')
+            if cloud and info.st_size and not body:
+                pending.append(path)
+                continue
         except (OSError, UnicodeError):
             unreadable.append(path)
             continue
@@ -177,11 +182,12 @@ def main():
     parser.add_argument('vault', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--profile', type=Path, help='optional private categories and reading paths')
+    parser.add_argument('--read-cloud', action='store_true', help='attempt to read iCloud files through Finder sync')
     args = parser.parse_args()
     if not (args.vault / 'learning' / 'ielts').is_dir():
         parser.error('找不到指定笔记库中的 learning/ielts')
     profile = json.loads(args.profile.read_text(encoding='utf-8')) if args.profile else {}
-    notes, duplicates, empty, pending, unreadable = build_library(args.vault, profile)
+    notes, duplicates, empty, pending, unreadable = build_library(args.vault, profile, args.read_cloud)
     attachments, pending_assets = copy_attachments(args.vault, args.output, notes)
     counts = dict(Counter(note['category'] for note in notes))
     data = {'vault': args.vault.name, 'counts': counts, 'duplicates': duplicates,
